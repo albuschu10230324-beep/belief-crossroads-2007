@@ -74,11 +74,11 @@ function draw(){
  let [t,p,d,v,s,f,h]=n,isb=keys&&p<60,bottom=isb?bot+89:bot,ref=isb?43:64;
  let y=tab?top+(s-1)*space:dr?top+({36:35,38:15,42:-5,43:30,45:25,46:-5,49:-15}[p]??20):bottom-5*(step(p+(vs?12:0))-step(ref));
  yy.push(y);if(isb)low++;
- let label=time(t)+' · '+(dr?drumNames[p]:pitch(p))+(tab?' · '+s+' 弦 '+f+' 品':'')+' · '+d.toFixed(2)+'s';
+ let label=time(t)+' · '+(h==='x'?'闷弦':dr?(s==='roll'?'镲片滚奏':drumNames[p]):pitch(p))+(tab?' · '+s+' 弦 '+f+' 品':'')+' · '+d.toFixed(2)+'s';
  let nd='<g class="note" id="n'+ind+'" data-note="'+ind+'" '+(s==='sax'?'style="color:#1168c6"':'')+'><title>'+label+'</title><rect class="hit" x="'+(xx-10)+'" y="'+(y-(tab?7.5:6))+'" width="20" height="'+(tab?15:12)+'" rx="4"/>';
  if(tab){
- nd+=txt(xx,y+5,f,15,'currentColor',700,'fret');
- if(h)tech.add(h)
+ nd+=txt(xx,y+5,h==='x'?'×':f,15,'currentColor',700,'fret');
+ if(h&&h!=='x')tech.add(h)
  }else{
  for(let a=bottom+10;a<=y;a+=10)front+=line(xx-9,a,xx+9,a,1.1);
  for(let a=bottom-50;a>=y;a-=10)front+=line(xx-9,a,xx+9,a,1.1);
@@ -89,7 +89,7 @@ function draw(){
  if(accidental)nd+=sm(xx-15,y,accidental,30);
  if(dr&&[42,46,49].includes(p))nd+=sm(xx-5,y,p===46?'&#xe0b3;':p===49?'&#xe0a9;':'&#xe0a9;',40);
  else nd+=sm(xx-6,y,bt>=3.6?'&#xe0a2;':bt>=1.7?'&#xe0a3;':'&#xe0a4;',40);
- if(p===49&&dr)nd+=txt(xx,y-10,'✳',11);
+ if(p===49&&dr)nd+=txt(xx,y-10,s==='roll'?'≋':'✳',s==='roll'?20:11);
  }
  marks+=nd+'</g>'
  }
@@ -131,8 +131,8 @@ function draw(){
 $('sheet').onclick=async e=>{
  let g=e.target.closest('[data-note]');
  if(g){
- let j=+g.dataset.note,k=ids[track],n=parts[k][j];jump(n[0]);g.classList.add('on');activeNotes.push(g);status(time(n[0])+'　'+(track===4?drumNames[n[1]]:pitch(n[1]))+'　'+n[2].toFixed(2)+' s');
- if(m.paused){selected=j;try{await load();if(m.paused&&selected===j&&!(track===5&&$('vocal').value==='live'))trigger({k:k==='keys'?n[4]:k,i:track,n:[n[0],n[1],Math.min(n[2],.65),n[3]]},ctx.currentTime,0,true)}catch{status('采样加载失败')}}
+ let j=+g.dataset.note,k=ids[track],n=parts[k][j];jump(n[0]);g.classList.add('on');activeNotes.push(g);status(time(n[0])+'　'+(n[6]==='x'?'闷弦':track===4?drumNames[n[1]]:pitch(n[1]))+'　'+n[2].toFixed(2)+' s');
+ if(m.paused)preview(track,n)
  }else if(e.target.dataset.bar!==undefined){let i=+e.target.dataset.bar;jump(bars[i])}
 };
 function align(force=false){
@@ -142,7 +142,7 @@ function align(force=false){
  $('b'+bar)?.classList.remove('current');$('b'+b).classList.add('current');bar=b;
  $('barno').textContent=b?'第 '+b+' / 146 小节':'弱起';$('section').selectedIndex=secOf(b);$('now').textContent=sections[secOf(b)][1];
  }
- let nxt=parts[ids[track]].find(n=>n[0]>t+.02);
+ let nxt=nextEntry(t);
  $('entry').hidden=!nxt||nxt[0]-t<5;
  if(nxt&&!$('entry').hidden)$('entry').textContent='入点 '+time(nxt[0]);
  if(ri!==lastRow||force){
@@ -155,16 +155,16 @@ function align(force=false){
  let cursor=$('pos'+ri);cursor.setAttribute('visibility','visible');cursor.setAttribute('x1',pos);cursor.setAttribute('x2',pos);
  for(let el of activeNotes)el.classList.remove('on');activeNotes=[];
  for(let [n,i] of notes)if(t>=n[0]-.018&&t<n[0]+Math.max(.09,n[2])){let el=$('n'+i);el.classList.add('on');activeNotes.push(el)}
- let li=lyrics.findLastIndex(z=>z[0]<=t+.025);
+ let li=lyrics.findLastIndex(z=>z[0]<=t+.12);
  if(li!==lyric||force){
  $('l'+lyric)?.classList.remove('lit');lyric=li;
  let el=$('l'+li);if(el){el.classList.add('lit');if(Date.now()>scrollWait||force){let holder=$('lines');holder.scrollTo({top:holder.scrollTop+el.getBoundingClientRect().top-holder.getBoundingClientRect().top-holder.clientHeight*.29,behavior:force?'instant':'smooth'})}}
  }
- $('clock').textContent=time(t);$('seek').value=t;if(force||performance.now()-lastPaint>105){rail();lastPaint=performance.now()}
+ $('clock').textContent=time(t);$('remain').textContent='−'+time(Math.ceil(Math.max(0,347-t)));$('seek').value=t;if(force||performance.now()-lastPaint>105){rail();lastPaint=performance.now()}
 }
 let resizeTimer;function layout(){
  $('mixer').hidden=innerWidth<=900;$('lyrics').hidden=innerWidth<=1150;$('showLyrics').classList.toggle('lit',!$('lyrics').hidden);draw();align(true)
 }
 window.onresize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(layout,180)};
-$('mixer').hidden=innerWidth<=900;$('lyrics').hidden=innerWidth<=1150;$('showLyrics').classList.toggle('lit',!$('lyrics').hidden);choose(0);volumes();
+$('mixer').hidden=innerWidth<=900;$('lyrics').hidden=innerWidth<=1150;$('showLyrics').classList.toggle('lit',!$('lyrics').hidden);choose(0);volumes(false);
 function tick(){if(playing)align();requestAnimationFrame(tick)}tick()
